@@ -31,6 +31,7 @@ class AuthController extends GetxController {
       inputEmail,
       () => _service.login(inputEmail, password),
       'Login gagal',
+      'Login berhasil',
     );
   }
 
@@ -39,6 +40,7 @@ class AuthController extends GetxController {
       inputEmail,
       () => _service.register(inputEmail, password),
       'Pendaftaran gagal',
+      'Pendaftaran berhasil',
     );
   }
 
@@ -46,6 +48,7 @@ class AuthController extends GetxController {
     String inputEmail,
     Future<String> Function() request,
     String errorTitle,
+    String successTitle,
   ) async {
     if (isLoading.value) return;
     isLoading.value = true;
@@ -57,6 +60,7 @@ class AuthController extends GetxController {
       _token = token;
       email.value = inputEmail;
       Get.offAllNamed('/home');
+      _showSuccess(successTitle);
     } on AuthException catch (e) {
       _showError(errorTitle, e.message);
     } catch (_) {
@@ -72,6 +76,18 @@ class AuthController extends GetxController {
     _token = null;
     email.value = '';
     Get.offAllNamed('/login');
+  }
+
+  void _showSuccess(String title) {
+    Get.snackbar(
+      title,
+      'Selamat datang di SIMKAS',
+      backgroundColor: const Color(0xFFDCFCE7),
+      colorText: const Color(0xFF14532D),
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(16),
+      duration: const Duration(seconds: 5),
+    );
   }
 
   void _showError(String title, String message) {

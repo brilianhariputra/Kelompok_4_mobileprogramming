@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 
 import 'controllers/auth_controller.dart';
+import 'controllers/transaction_controller.dart';
 import 'middlewares/auth_middleware.dart';
 import 'theme/app_theme.dart';
+import 'views/add_transaction_view.dart';
 import 'views/home_view.dart';
 import 'views/login_view.dart';
 import 'views/register_view.dart';
@@ -12,7 +15,9 @@ import 'views/welcome_view.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Token dibaca dulu supaya middleware bisa langsung mengeceknya.
+
+  await GetStorage.init();
+
   final auth = Get.put(AuthController(), permanent: true);
   await auth.loadSession();
 
@@ -48,6 +53,14 @@ class MyApp extends StatelessWidget {
         GetPage(
           name: '/home',
           page: () => const HomeView(),
+          middlewares: [AuthMiddleware()],
+          binding: BindingsBuilder(() {
+            Get.lazyPut<TransactionController>(() => TransactionController());
+          }),
+        ),
+        GetPage(
+          name: '/transaksi/tambah',
+          page: () => const AddTransactionView(),
           middlewares: [AuthMiddleware()],
         ),
       ],

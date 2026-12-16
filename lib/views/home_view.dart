@@ -402,9 +402,30 @@ class _TransactionTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
-      subtitle: Text(
-        '${item.category} • ${formatWhen(item.date)}',
-        style: const TextStyle(fontSize: 12),
+      isThreeLine: item.address != null,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${item.category} • ${formatWhen(item.date)}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          if (item.address != null)
+            Row(
+              children: [
+                const Icon(Icons.location_on, size: 12),
+                const SizedBox(width: 2),
+                Expanded(
+                  child: Text(
+                    item.address!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

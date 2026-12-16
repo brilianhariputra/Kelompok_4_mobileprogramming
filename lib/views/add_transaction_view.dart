@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../controllers/transaction_controller.dart';
 import '../models/transaction_item.dart';
+import '../services/location_service.dart';
 import '../services/receipt_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/categories.dart';
@@ -21,6 +22,7 @@ class AddTransactionView extends StatefulWidget {
 class _AddTransactionViewState extends State<AddTransactionView> {
   final _transactions = Get.find<TransactionController>();
   final _receiptService = ReceiptService();
+  final _locationService = LocationService();
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
@@ -30,6 +32,10 @@ class _AddTransactionViewState extends State<AddTransactionView> {
   DateTime _date = DateTime.now();
   String? _receiptPath;
   bool _busy = false;
+  double? _lat;
+  double? _lng;
+  String? _address;
+  bool _locating = false;
 
   List<String> get _categories =>
       _isIncome ? incomeCategories : expenseCategories;
@@ -95,7 +101,12 @@ class _AddTransactionViewState extends State<AddTransactionView> {
         );
         break;
       case ReceiptStatus.permanentlyDenied:
-        _showSettingsDialog();
+        _showSettingsDialog(
+          title: 'Izin kamera diperlukan',
+          message:
+              'Izin kamera ditolak secara permanen. Buka pengaturan aplikasi untuk mengaktifkannya, atau pilih foto dari galeri.',
+          onOpen: _receiptService.openSettings,
+        );
         break;
       case ReceiptStatus.error:
         _notify(
@@ -107,14 +118,16 @@ class _AddTransactionViewState extends State<AddTransactionView> {
     }
   }
 
-  void _showSettingsDialog() {
+  void _showSettingsDialog({
+    required String title,
+    required String message,
+    required VoidCallback onOpen,
+  }) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Izin kamera diperlukan'),
-        content: const Text(
-          'Izin kamera ditolak secara permanen. Buka pengaturan aplikasi untuk mengaktifkannya, atau pilih foto dari galeri.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -123,13 +136,59 @@ class _AddTransactionViewState extends State<AddTransactionView> {
           TextButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              _receiptService.openSettings();
+              onOpen();
             },
             child: const Text('Buka Pengaturan'),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _pickLocation() async {
+    setState(() => _locating = true);
+    final result = await _locationService.getCurrent();
+    if (!mounted) return;
+    setState(() => _locating = false);
+
+    switch (result.status) {
+      case LocationStatus.found:
+        setState(() {
+          _lat = result.latitude;
+          _lng = result.longitude;
+          _address = result.address;
+        });
+        break;
+      case LocationStatus.denied:
+        _notify(
+          'Izin lokasi ditolak',
+          'Lokasi tidak bisa ditandai. Transaksi tetap bisa disimpan tanpa lokasi.',
+          error: true,
+        );
+        break;
+      case LocationStatus.permanentlyDenied:
+        _showSettingsDialog(
+          title: 'Izin lokasi diperlukan',
+          message:
+              'Izin lokasi ditolak secara permanen. Buka pengaturan aplikasi untuk mengaktifkannya, atau simpan transaksi tanpa lokasi.',
+          onOpen: _locationService.openAppSettings,
+        );
+        break;
+      case LocationStatus.serviceOff:
+        _showSettingsDialog(
+          title: 'GPS belum aktif',
+          message: 'Aktifkan layanan lokasi (GPS) di perangkat, lalu coba lagi.',
+          onOpen: _locationService.openLocationSettings,
+        );
+        break;
+      case LocationStatus.error:
+        _notify(
+          'Lokasi gagal didapat',
+          'Pastikan GPS aktif dan sinyal baik, lalu coba lagi.',
+          error: true,
+        );
+        break;
+    }
   }
 
   void _notify(String title, String message, {bool error = false}) {
@@ -157,6 +216,9 @@ class _AddTransactionViewState extends State<AddTransactionView> {
         date: _date,
         note: _noteController.text.trim(),
         receiptPath: _receiptPath,
+        latitude: _lat,
+        longitude: _lng,
+        address: _address,
       ),
     );
     Get.back();
@@ -229,6 +291,91 @@ class _AddTransactionViewState extends State<AddTransactionView> {
               onPressed: () => setState(() => _receiptPath = null),
               icon: const Icon(Icons.delete_outline),
               label: const Text('Hapus foto'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocation() {
+    final hasLocation = _lat != null && _lng != null;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasLocation) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.location_on, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _address ?? 'Alamat tidak ditemukan',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_lat!.toStringAsFixed(6)}, ${_lng!.toStringAsFixed(6)}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ] else ...[
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Tandai tempat transaksi dengan GPS. Koordinat akan diubah menjadi alamat.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+          OutlinedButton.icon(
+            onPressed: _locating ? null : _pickLocation,
+            icon: _locating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(
+              _locating
+                  ? 'Mencari lokasi...'
+                  : (hasLocation ? 'Perbarui Lokasi' : 'Gunakan Lokasi Saat Ini'),
+            ),
+          ),
+          if (hasLocation)
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _lat = null;
+                _lng = null;
+                _address = null;
+              }),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Hapus lokasi'),
             ),
         ],
       ),
@@ -323,6 +470,8 @@ class _AddTransactionViewState extends State<AddTransactionView> {
                     ),
                     _label('Foto Struk (opsional)'),
                     _buildReceipt(),
+                    _label('Lokasi Transaksi (opsional)'),
+                    _buildLocation(),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _save,

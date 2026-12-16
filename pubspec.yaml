@@ -41,6 +41,7 @@ dependencies:
   permission_handler: ^13.1.1
   get_storage: ^2.1.1
   path_provider: ^2.1.6
+  geolocator: ^14.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

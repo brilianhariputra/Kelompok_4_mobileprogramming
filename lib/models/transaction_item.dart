@@ -7,6 +7,9 @@ class TransactionItem {
     required this.date,
     this.note = '',
     this.receiptPath,
+    this.latitude,
+    this.longitude,
+    this.address,
   });
 
   final String id;
@@ -16,6 +19,9 @@ class TransactionItem {
   final DateTime date;
   final String note;
   final String? receiptPath;
+  final double? latitude;
+  final double? longitude;
+  final String? address;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -25,6 +31,9 @@ class TransactionItem {
         'date': date.toIso8601String(),
         'note': note,
         'receiptPath': receiptPath,
+        'latitude': latitude,
+        'longitude': longitude,
+        'address': address,
       };
 
   factory TransactionItem.fromJson(Map<String, dynamic> json) {
@@ -36,6 +45,9 @@ class TransactionItem {
       date: DateTime.parse(json['date'] as String),
       note: (json['note'] as String?) ?? '',
       receiptPath: json['receiptPath'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      address: json['address'] as String?,
     );
   }
 }
